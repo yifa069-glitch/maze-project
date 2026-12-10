@@ -4,6 +4,7 @@ from tkinter import ttk, messagebox      #   加载失败时弹出提示框
 from storage import load_level
 from maze import generate_maze
 from game import DuelRound, GameRound
+from player_motion import DIRECTIONS, PlayerMotion, Pose
 from time import monotonic
 from camera_input import ACTION_NAMES, CameraInput
 from calibration_overlay import Overlay
@@ -11,7 +12,7 @@ from math import ceil
 from queue import Empty
 from PIL import Image, ImageTk
 
-def draw_maze(canvas, maze, start, end, player, cell_size, second_player=None):
+def draw_maze(canvas, maze, start, end, player, cell_size, second_player=None, *, poses=None):
     canvas.delete("all")
     wall, road = "#344958", "#FBFCFD"
     # 墙块无描边，可连成整段；通道边缘只留一条浅色辅助线。
@@ -41,28 +42,51 @@ def draw_maze(canvas, maze, start, end, player, cell_size, second_player=None):
     canvas.create_polygon(pole_x, y + cell_size * 0.2,
                           x + cell_size * 0.8, y + cell_size * 0.35,
                           pole_x, y + cell_size * 0.52, fill="#B93E30", outline="")
-    if second_player is not None:
-        shared = player == second_player
-        for index, (position, color) in enumerate(zip((player, second_player), ("#1766B3", "#A64612"))):
-            offset = (0.25 + 0.5 * index) if shared else 0.5
-            cx = (position[1] + offset) * cell_size
-            cy = (position[0] + 0.5) * cell_size
-            radius = cell_size * (0.24 if shared else 0.40)
-            canvas.create_oval(cx - radius, cy - radius, cx + radius, cy + radius,
-                               fill=color, outline="", tags="racer")
-            canvas.create_text(cx, cy, text=str(index + 1), fill="white", tags="racer",
+    if poses is None:
+        poses = [Pose(*player)]
+        if second_player is not None:
+            poses.append(Pose(*second_player))
+    draw_players(canvas, poses, cell_size)
+
+
+def draw_players(canvas, poses, cell_size):
+    canvas.delete("player")
+    racing = len(poses) == 2
+    overlap = 0.0
+    if racing:
+        a, b = poses
+        overlap = max(0.0, 1 - max(abs(a.col - b.col), abs(a.row - b.row)))
+    for index, pose in enumerate(poses):
+        # 两人接近时渐渐缩小并错开，编号一直随棋子绘制。
+        offset = (index - 0.5) * 0.5 * overlap
+        cx = (pose.col + 0.5 + offset) * cell_size
+        cy = (pose.row + 0.5) * cell_size
+        radius = cell_size * (0.40 - 0.16 * overlap if racing else 0.32)
+        dr, dc = DIRECTIONS.get(pose.direction, (0, 0))
+        along, across = radius * pose.stretch, radius / pose.stretch
+        rx, ry = (along, across) if dc else (across, along)
+        color = ("#1766B3", "#A64612")[index]
+        tags = ("player", "racer" if racing else "solo")
+        canvas.create_oval(cx - rx, cy - ry, cx + rx, cy + ry, fill=color,
+                           outline="white", width=max(1, cell_size // 18), tags=tags)
+        if racing:
+            canvas.create_text(cx, cy, text=str(index + 1), fill="white", tags=tags,
                                font=("微软雅黑", -max(5, int(radius * 1.6)), "bold"))
-        return
-    x, y = player[1] * cell_size, player[0] * cell_size
-    padding = max(1, cell_size // 5)
-    canvas.create_oval(x + padding, y + padding, x + cell_size - padding,
-                       y + cell_size - padding, fill="#1766B3", outline="white",
-                       width=max(1, cell_size // 18))
+        elif pose.direction and cell_size >= 14:
+            # 箭尖与最后一次按键一致，停下后仍可读出面向。
+            tip, wing = radius * 0.42, radius * 0.33
+            canvas.create_line(cx - dc * wing + dr * wing, cy - dr * wing - dc * wing,
+                               cx + dc * tip, cy + dr * tip,
+                               cx - dc * wing - dr * wing, cy - dr * wing + dc * wing,
+                               fill="white", width=max(1, cell_size // 14),
+                               capstyle="round", joinstyle="round", tags=tags)
 
 
 def create_window():        #   创建界面
     root = tk.Tk()  # 创建主窗口
     root.title("迷宫探险")  # 设置标题栏文字
+    if root.tk.call("tk", "windowingsystem") == "win32":
+        root.iconbitmap(default=str(Path(__file__).with_name("maze.ico")))
     root.minsize(800, 650)
     root.geometry("900x700")  # 设置初始宽度和高度
 
@@ -119,6 +143,41 @@ def create_window():        #   创建界面
     duel = None
     race_started = False
     reopen_camera = False
+    motions = [PlayerMotion(start)]
+    cell_size = 0
+    animation_job = None
+    animation_time = 0.0
+    pending_result = None
+
+    def animate():
+        nonlocal animation_job, animation_time, pending_result
+        now = monotonic()
+        poses = [motion.advance(now - animation_time) for motion in motions]
+        animation_time = now
+        if cell_size:
+            draw_players(canvas, poses, cell_size)
+        if any(motion.pending for motion in motions):
+            animation_job = root.after(16, animate)
+        else:
+            animation_job = None
+            if pending_result:
+                title, message = pending_result
+                pending_result = None
+                messagebox.showinfo(title, message, parent=root)
+
+    def queue_motion(index, source, target, direction):
+        nonlocal animation_job, animation_time
+        motions[index].add(source, target, direction)
+        if animation_job is None:
+            animation_time = monotonic()
+            animation_job = root.after(16, animate)
+
+    def clear_animation():
+        nonlocal animation_job, pending_result
+        if animation_job is not None:
+            root.after_cancel(animation_job)
+        animation_job = None
+        pending_result = None
 
     def update_timer():
         nonlocal timer_job
@@ -132,9 +191,11 @@ def create_window():        #   创建界面
             timer_job = None
 
     def restart_round():
-        nonlocal game, duel, race_started
+        nonlocal game, duel, race_started, motions  # duel 保存当前这一局双人竞速的状态
         race_started = False
         stop_timer()
+        clear_animation()
+        motions = [PlayerMotion(start) for _ in range(1 if duel is None else 2)]
         if camera is not None:
             camera.round_id += 1
             status_label.config(text="点击「校准」记录本局站姿")
@@ -222,6 +283,7 @@ def create_window():        #   创建界面
         restart_round()
 
     def redraw_maze(event=None):
+        nonlocal cell_size
         # 按地图区域的可用宽高选择格子边长
         rows, cols = len(maze), len(maze[0])
         width = map_area.winfo_width()
@@ -232,23 +294,25 @@ def create_window():        #   创建界面
         if cell_size < 1:
             return
         canvas.config(width=cols * cell_size, height=rows * cell_size)
-        if duel is None:
-            draw_maze(canvas, maze, start, end, game.player, cell_size)
-        else:
-            draw_maze(canvas, maze, start, end, duel.players[0], cell_size, duel.players[1])
+        draw_maze(canvas, maze, start, end, game.player, cell_size,
+                  poses=[motion.pose for motion in motions])
 
     def move_character(direction):
-        if duel is not None or not game.move(direction, maze, end):
+        nonlocal pending_result
+        if duel is not None or game.finish_seconds is not None:
+            return
+        previous = game.player
+        moved = game.move(direction, maze, end)
+        queue_motion(0, previous, game.player, direction)
+        if not moved:
             return
         steps_label.config(text=f"步数：{game.steps}")
-        redraw_maze()
         if game.finish_seconds is not None:
             stop_timer()
             time_label.config(text=f"用时：{game.finish_seconds} 秒")
-            messagebox.showinfo(
+            pending_result = (
                 "通关结算",
                 f"{current_level_name} 挑战成功！\n步数：{game.steps}\n用时：{game.finish_seconds} 秒",
-                parent=root
             )
         elif timer_job is None:
             update_timer()
@@ -319,7 +383,7 @@ def create_window():        #   创建界面
         ]})
     ])
     style.configure("Mode.TRadiobutton", padding=(10, 4), background="#E7EDF1",
-                    foreground=ink, borderwidth=0, relief="flat")
+                    foreground=ink, borderwidth=0, relief="flat")       #   padding 设置的是“预设关卡”和“随机关卡”两个按钮的内边距
     style.map("Mode.TRadiobutton",
               background=[("selected", "#155C91"), ("active", "#D6E3EB")],
               foreground=[("selected", "white")])
@@ -416,20 +480,19 @@ def create_window():        #   创建界面
         return "平局！双方同时到达终点" if len(duel.winners) == 2 else f"{duel.winners[0]}号玩家获胜！"
 
     def process_duel_frame(value):
-        nonlocal race_started
+        nonlocal race_started, pending_result
         now, ready, directions, statuses = value
         if duel.phase == "finished":
             status_label.config(text=result_text())
             return
         previous = tuple(duel.players)
         duel.update(now, ready, directions, maze, end)
-        if previous != tuple(duel.players):
-            redraw_maze()
         if duel.phase in ("running", "finished") and any(directions):
             arrows = {"Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
             feedback = []
             for i, direction in enumerate(directions):
                 if direction:
+                    queue_motion(i, previous[i], duel.players[i], direction)
                     result = "撞墙" if previous[i] == duel.players[i] else "移动"
                     feedback.append(f"{i + 1}号 {arrows[direction]} {result}")
             action_label.config(text="　".join(feedback))
@@ -447,6 +510,13 @@ def create_window():        #   创建界面
         else:
             message = result_text()
         status_label.config(text=message)
+        if duel.phase == "finished":
+            pending_result = (
+                "双人竞技结算",
+                f"{current_level_name}\n{message}\n"
+                f"1号玩家：{duel.steps[0]} 步　2号玩家：{duel.steps[1]} 步\n"
+                f"用时：{duel.elapsed_seconds(now)} 秒",
+            )
 
     def poll_camera():
         nonlocal camera, camera_job
@@ -532,6 +602,7 @@ def create_window():        #   创建界面
 
     def close_window():
         nonlocal camera_job
+        clear_animation()
         stop_timer()
         if camera_job is not None:
             root.after_cancel(camera_job)

@@ -41,20 +41,29 @@ py -3.11 -m venv .venv
 | 向上 | ↑ | 双手举过头顶 |
 | 向下 | ↓ | 下蹲 |
 
-单人模式从第一次成功移动开始计时，撞墙不计步。到达红旗后可查看总步数和用时。
+连续输入方向时，棋子会逐格经过拐角。单人模式从第一次成功移动开始计时，撞墙时棋子回弹，步数保持不变。到达红旗后可查看总步数和用时。
 
 ### 双人竞速
 
-1. 点击「双人体感竞速」，开启摄像头。
+1. 点击「双人体感竞速」，摄像头会自动开启。
 2. 按镜像预览分站两侧。左侧为 1 号玩家，右侧为 2 号玩家。
-3. 点击「校准」。双方就绪后，等待三秒倒计时结束，用上表的动作在同一张地图上竞速。先到红旗者获胜，同一帧到达则平局。
+3. 点击「校准」。双方就绪后，等待三秒倒计时结束，用上表的动作在同一张地图上竞速。两人可经过同一格，棋子上的编号会错开显示。一方失去就绪状态时，比赛和计时一起暂停。先到红旗者获胜，同一帧到达则平局。
 
 ### 运行测试
 
-在项目目录执行以下命令。测试使用模拟姿态数据检查动作识别、校准、双人站位和竞速规则，无需连接摄像头。
+在项目目录执行以下命令。28 项测试覆盖手势与校准、双人站位、竞速规则、结算弹窗，以及棋子移动、撞墙回弹和同格编号显示。测试无需摄像头，界面测试需要可用的 Tk 图形环境。
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
+```
+
+### 打包 Windows 可执行文件
+
+安装项目依赖后，在同一目录运行以下命令。`dist\迷宫探险.exe` 包含预设关卡、体感模型和图标，可单独复制到 Windows 电脑上运行。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller maze.spec
 ```
 
 ---
@@ -86,18 +95,22 @@ Guide the blue marker from the start tile (起) to the red flag. You can play im
 | Up | ↑ | Raise both hands above your head |
 | Down | ↓ | Squat |
 
-In solo mode, the timer starts on your first successful move. Hitting a wall adds no steps. Reach the red flag to see your time and step count.
+Fast key presses still take the marker through each turn. In solo mode, the timer starts on your first successful move. The marker bounces back from a wall without adding a step. Reach the red flag to see your time and step count.
 
 ### Two-player race
 
-1. Click **双人体感竞速** (Two-player race) and start the camera.
+1. Click **双人体感竞速** (Two-player race) to start the camera automatically.
 2. Stand on opposite sides of the mirrored preview, with player 1 on the left and player 2 on the right.
-3. Click **校准** (Calibrate). Once both players are ready, wait for the three-second countdown, then race through the same maze using the gestures above. The first player to reach the flag wins. Finishing in the same frame is a tie.
+3. Click **校准** (Calibrate). Once both players are ready, wait for the three-second countdown, then race through the same maze using the gestures above. Players can share a tile, with their numbers shown side by side. If either player loses ready status, the race and timer pause. The first player to reach the flag wins. Finishing in the same frame is a tie.
 
 ### Run the tests
 
-Run the command below from the project folder. The tests use simulated pose data to check gestures, calibration, player assignment, and race rules without a webcam.
+Run the command below from the project folder. The 28 tests cover gestures, calibration, player assignment, race rules, result dialogs, movement, wall bounces, and shared-tile labels. They run without a webcam. The UI tests need a working Tk display.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
 ```
+
+### Build the Windows executable
+
+After installing the project dependencies, run the two commands in the [Windows build instructions](#打包-windows-可执行文件). The resulting `dist\迷宫探险.exe` includes the preset levels, pose models, and icons.
