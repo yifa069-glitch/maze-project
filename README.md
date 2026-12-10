@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="maze-icon.png" width="96" height="96" alt="迷宫探险应用图标">
+
 # 迷宫探险 · Maze Adventure
 
 用方向键走迷宫，或和朋友共用一台摄像头，用身体动作竞速。

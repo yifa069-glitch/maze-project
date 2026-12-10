@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="maze-icon.png" width="96" height="96" alt="Maze Adventure app icon">
+
 # Maze Adventure
 
 Navigate a maze with the arrow keys, or share a webcam and race a friend using arm movements and squats.
