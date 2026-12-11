@@ -20,6 +20,8 @@
   <img src="docs/screenshots/gameplay.png" width="620" alt="第 1 关实机画面：玩家从绿色起点向右走了一格，步数为 1，红旗位于右下角">
 </p>
 
+**实验分支（未完成）**　[Apple 风格界面](https://github.com/yifa069-glitch/maze-project/tree/apple-ui-wip)沿用 Windows/Tkinter，试验浅色与深色主题、胶囊按钮和棋子弹簧动画。课堂演示和下方运行说明使用主分支。
+
 ## 快速开始
 
 **课堂演示**　如果手头有打包好的 `迷宫探险.exe`，双击即可进入第 1 关，按 **→** 迈出第一步。键盘游玩无需摄像头。

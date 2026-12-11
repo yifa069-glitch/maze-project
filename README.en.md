@@ -20,6 +20,8 @@ Maze Adventure is a Windows desktop game built with Python and Tkinter. Play thr
   <img src="docs/screenshots/gameplay.png" width="620" alt="Level 1 after one right-arrow press. The blue player is one tile to the right of the green start, and the red flag is in the lower-right corner.">
 </p>
 
+**Experimental branch (work in progress).** The [Apple-inspired interface](https://github.com/yifa069-glitch/maze-project/tree/apple-ui-wip) explores light and dark themes, pill-shaped buttons and spring-based movement in Windows/Tkinter. The classroom demo and the instructions below use the main branch.
+
 ## Quick start
 
 **Classroom demo.** If you have the packaged `迷宫探险.exe`, double-click it to open level 1. Press **→** to take your first step. Keyboard play works without a webcam.
