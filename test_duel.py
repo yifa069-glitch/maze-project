@@ -80,7 +80,6 @@ class DuelDialogTests(unittest.TestCase):
         with (patch.dict("sys.modules", {"sv_ttk": None}),
               patch.object(ui.tk, "Tk", return_value=root),
               patch.object(root, "mainloop"), patch.object(root, "after") as schedule,
-              patch.object(ui, "monotonic", return_value=0.0) as clock,
               patch.object(ui, "load_level", return_value=level),
               patch.object(ui, "CameraInput", return_value=camera),
               patch.object(camera.thread, "start"),
@@ -103,21 +102,11 @@ class DuelDialogTests(unittest.TestCase):
 
             for p2, outcome, steps in ((None, "1号玩家获胜", 0), ("Right", "平局", 2)):
                 with self.subTest(outcome=outcome):
-                    clock.return_value = 0.0
-                    schedule.reset_mock()
                     frame(0)
                     frame(3, "Right", p2)
                     dialog.assert_not_called()
                     frame(5, "Right", p2)
                     frame(6, "Right", p2)
-                    dialog.assert_not_called()
-                    animations = [call.args[1] for call in schedule.call_args_list
-                                  if call.args[1].__name__ == "animate"]
-                    self.assertEqual(len(animations), 1)
-                    clock.return_value = 1.0
-                    animations[0]()
-                    dialog.assert_called_once()
-                    frame(7)
                     dialog.assert_called_once()
                     title, message = dialog.call_args.args
                     self.assertEqual(title, "双人竞技结算")

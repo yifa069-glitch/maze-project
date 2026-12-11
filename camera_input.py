@@ -29,7 +29,7 @@ def mirrored_pose(rgb, landmarks):
     import cv2
 
     preview = cv2.flip(rgb, 1)
-    draw_pose(preview, landmarks, (48, 235, 177))
+    draw_pose(preview, landmarks, (0, 217, 89))
     return preview
 
 
@@ -49,8 +49,8 @@ def draw_pose(preview, landmarks, color):
         if start in visible and end in visible:
             cv2.line(preview, visible[start], visible[end], color, 3, cv2.LINE_AA)
     for xy in visible.values():
-        cv2.circle(preview, xy, 5, (28, 42, 52), -1, cv2.LINE_AA)
-        cv2.circle(preview, xy, 3, (255, 219, 85), -1, cv2.LINE_AA)
+        cv2.circle(preview, xy, 5, (29, 29, 31), -1, cv2.LINE_AA)
+        cv2.circle(preview, xy, 3, (245, 245, 247), -1, cv2.LINE_AA)
 
 
 @dataclass(frozen=True)
@@ -344,11 +344,11 @@ class CameraInput:
                         self.messages.put((round_id, "duel_frame", (now, ready, directions, statuses)))
                         preview = cv2.flip(rgb, 1)
                         divider = rgb.shape[1] // 2
-                        for player, color in zip(points, ((48, 235, 177), (255, 173, 74))):
+                        for player, color in zip(points, ((0, 217, 89), (255, 121, 27))):
                             draw_pose(preview, player, color)
                         for i, offset in enumerate((0, divider)):
                             xy = (offset + 10, rgb.shape[0] - 12)
-                            for color, thickness in (((20, 20, 20), 5), ((255, 255, 255), 2)):
+                            for color, thickness in (((22, 22, 23), 5), ((245, 245, 247), 2)):
                                 cv2.putText(preview, f"P{i + 1}", xy, cv2.FONT_HERSHEY_SIMPLEX,
                                             1, color, thickness, cv2.LINE_AA)
                     else:
